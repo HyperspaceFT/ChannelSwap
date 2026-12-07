@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- ChannelSwap small-size icon (16-32 px): same idea, drawn on a 16 px grid (1 px = 16 units), no shadows -->
+  <defs>
+    <linearGradient id="cone" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="232">
+      <stop offset="0" stop-color="#5DB8FF"/>
+      <stop offset="1" stop-color="#2473E6"/>
+    </linearGradient>
+    <linearGradient id="arrowA" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="120">
+      <stop offset="0" stop-color="#FFBE45"/>
+      <stop offset="1" stop-color="#F58A1B"/>
+    </linearGradient>
+    <linearGradient id="arrowB" gradientUnits="userSpaceOnUse" x1="0" y1="136" x2="0" y2="232">
+      <stop offset="0" stop-color="#FF9A38"/>
+      <stop offset="1" stop-color="#EA6514"/>
+    </linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="0" y1="16" x2="0" y2="240">
+      <stop offset="0" stop-color="#8CCBFF"/>
+      <stop offset="1" stop-color="#4A98F2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- speaker: cone, front rim, then the darker back box -->
+  <path d="M40 80 L100 26 V230 L40 176 Z" fill="url(#cone)"/>
+  <rect x="96" y="16" width="16" height="224" rx="8" fill="url(#rim)"/>
+  <rect x="0" y="80" width="48" height="96" rx="10" fill="#1B5CCB"/>
+
+  <!-- swap arrows -->
+  <path d="M136 48 H192 V30 Q192 20 200 27 L252 68 Q256 72 252 76 L200 117 Q192 124 192 114 V96 H136 Q128 96 128 88 V56 Q128 48 136 48 Z" fill="url(#arrowA)"/>
+  <path d="M248 160 H192 V142 Q192 132 184 139 L132 180 Q128 184 132 188 L184 229 Q192 236 192 226 V208 H248 Q256 208 256 200 V168 Q256 160 248 160 Z" fill="url(#arrowB)"/>
+</svg>

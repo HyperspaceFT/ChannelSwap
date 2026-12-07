@@ -1,42 +1,50 @@
-# ChannelSwap
+<p align="center"><img src="assets/icon.svg" width="96" alt="ChannelSwap icon"></p>
 
-一款极为简单的小软件，让拥有 360° 翻转屏的笔记本用户在翻转（帐篷 / 平板）模式下也能听到正常的左右声道。
+<h1 align="center">ChannelSwap</h1>
 
-笔记本翻转后屏幕倒转 180°，机身扬声器的左右位置也随之对调，听起来左右声道就是反的。ChannelSwap 在后台检测屏幕方向，屏幕倒转时自动交换左右声道，转回来时再自动恢复。
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-## 要求
+A dead-simple utility that lets owners of 360° convertible laptops hear correct left/right stereo when the laptop is folded into tent or tablet mode.
+
+When the laptop is flipped, the screen turns 180° and so do the built-in speakers, so left and right come out reversed. ChannelSwap watches the screen orientation in the background, swaps the left and right channels while the screen is upside down, and swaps them back when it isn't.
+
+## Requirements
 
 - Windows 10 / 11
-- **必须安装 [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)**：实际的声道交换由它在系统音频驱动层完成，ChannelSwap 只负责根据屏幕方向修改它的配置。
+- **[Equalizer APO](https://sourceforge.net/projects/equalizerapo/) must be installed.** It performs the actual channel swap inside the Windows audio pipeline; ChannelSwap only rewrites its configuration based on the screen orientation.
 
-## 使用方法
+## Usage
 
-1. 安装 Equalizer APO。安装过程中会弹出 Device Selector，在「播放设备」里**只勾选笔记本自带的扬声器**（一般是 `扬声器 | Realtek(R) Audio`）。
-   不要勾选耳机：耳机戴在头上，不会跟着笔记本翻转，勾选后会被一起交换。
-2. 按提示重启电脑。
-3. 双击运行 `ChannelSwap.exe`，会打开设置窗口：
-   - **自动**（推荐）：屏幕倒转 180° 时交换，正常方向时恢复
-   - **始终交换** / **不交换**：手动控制
-   - **开机自动启动**：开机后在后台运行，不弹窗口
-   - **在开始菜单中显示**：之后可以从开始菜单打开设置
-4. 关闭窗口后程序会继续在后台运行（没有托盘图标）。需要改设置时，从开始菜单或再次双击 `ChannelSwap.exe` 即可打开设置窗口。
-5. 在设置窗口点「退出」会恢复正常声道并结束程序。
+1. Install Equalizer APO. When its Device Selector opens, tick **only the laptop's built-in speakers** under playback devices (usually `Speakers | Realtek(R) Audio`).
+   Don't tick headphones: they sit on your head and don't flip with the laptop, but they would be swapped too.
+2. Restart when prompted.
+3. Run `ChannelSwap.exe`. The settings window opens (its labels are currently in Simplified Chinese):
+   - **Auto** (recommended): swap while the screen is rotated 180°, restore otherwise
+   - **Always swap** / **Don't swap**: manual control
+   - **Start at login**: runs in the background at login without showing a window
+   - **Show in Start menu**: lets you reopen the settings from the Start menu
+4. Closing the window keeps ChannelSwap running in the background (there is no tray icon). To change settings, open it from the Start menu or run `ChannelSwap.exe` again.
+5. **Exit** in the settings window restores normal channels and quits.
 
-## 原理
+## Sound got quieter after installing Equalizer APO?
 
-ChannelSwap 在 Equalizer APO 的配置目录里写入 `channelswap.txt`，并在 `config.txt` 末尾加一行 `Include: channelswap.txt`：
+The default `config.txt` that Equalizer APO installs contains `Preamp: -6 dB` (paired with the sample bass boost `Include: example.txt` to avoid clipping), which roughly halves the volume of everything. Laptop speakers don't benefit from that bass boost, so open `config.txt` in Equalizer APO's Editor, delete those two lines, and keep `Include: channelswap.txt`.
 
-- 需要交换时，`channelswap.txt` 的内容是 `Copy: L=R R=L`
-- 不需要交换时，文件里只有注释
+## How it works
 
-Equalizer APO 检测到配置变化后会立即生效，不需要重启。
+ChannelSwap writes `channelswap.txt` into Equalizer APO's config folder and appends `Include: channelswap.txt` to `config.txt`:
 
-屏幕方向通过 `EnumDisplaySettings` 读取，任意一块屏幕处于 180° 倒转状态即视为翻转（接外接显示器时也能正确判断）。
+- While swapping, `channelswap.txt` contains `Copy: L=R R=L`
+- Otherwise it contains only comments
 
-## 从源码编译
+Equalizer APO picks up config changes immediately; no restart needed.
 
-只需要 Windows 自带的 .NET Framework 编译器，不需要安装 Visual Studio 或 .NET SDK：
+The screen orientation is read with `EnumDisplaySettings`. If any display is rotated 180°, the laptop is treated as flipped, so it also works with an external monitor attached.
+
+## Building from source
+
+Only the .NET Framework compiler that ships with Windows is needed—no Visual Studio or .NET SDK. From the repository root:
 
 ```powershell
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /out:ChannelSwap.exe ChannelSwap.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /codepage:65001 /optimize /win32icon:assets\ChannelSwap.ico /resource:assets\ChannelSwap.ico,ChannelSwap.ico /out:ChannelSwap.exe ChannelSwap.cs
 ```

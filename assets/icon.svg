@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- ChannelSwap master icon: a speaker whose sound waves are replaced by a pair of left/right swap arrows -->
+  <defs>
+    <linearGradient id="box" gradientUnits="userSpaceOnUse" x1="12" y1="92" x2="56" y2="164">
+      <stop offset="0" stop-color="#3A86E8"/>
+      <stop offset="1" stop-color="#1A50BA"/>
+    </linearGradient>
+    <linearGradient id="cone" gradientUnits="userSpaceOnUse" x1="56" y1="40" x2="116" y2="216">
+      <stop offset="0" stop-color="#63BBFF"/>
+      <stop offset="1" stop-color="#2271E3"/>
+    </linearGradient>
+    <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="96" y1="32" x2="120" y2="224">
+      <stop offset="0" stop-color="#B4E2FF"/>
+      <stop offset="1" stop-color="#58A6F8"/>
+    </linearGradient>
+    <linearGradient id="arrowA" gradientUnits="userSpaceOnUse" x1="154" y1="40" x2="224" y2="120">
+      <stop offset="0" stop-color="#FFCB5C"/>
+      <stop offset="1" stop-color="#F7911D"/>
+    </linearGradient>
+    <linearGradient id="arrowB" gradientUnits="userSpaceOnUse" x1="154" y1="136" x2="224" y2="216">
+      <stop offset="0" stop-color="#FFA443"/>
+      <stop offset="1" stop-color="#EA6315"/>
+    </linearGradient>
+    <filter id="soft" x="-25%" y="-20%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0A2552" flood-opacity="0.30"/>
+    </filter>
+    <filter id="softWarm" x="-25%" y="-25%" width="150%" height="160%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#6B2E00" flood-opacity="0.26"/>
+    </filter>
+  </defs>
+
+  <!-- speaker: back box, cone, front rim -->
+  <rect x="12" y="92" width="66" height="72" rx="18" fill="url(#box)" filter="url(#soft)"/>
+  <path d="M62 96 L104 50 V206 L62 160 Z" fill="url(#cone)" stroke="url(#cone)" stroke-width="20" stroke-linejoin="round" filter="url(#soft)"/>
+  <rect x="96" y="32" width="24" height="192" rx="12" fill="url(#rim)" filter="url(#soft)"/>
+
+  <!-- swap arrows: right-pointing on top, left-pointing below -->
+  <g filter="url(#softWarm)" fill="url(#arrowA)" stroke="url(#arrowA)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M158 80 H204" fill="none" stroke-width="34"/>
+    <path d="M202 46 L240 80 L202 114 Z" stroke-width="12"/>
+  </g>
+  <g filter="url(#softWarm)" fill="url(#arrowB)" stroke="url(#arrowB)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M230 176 H184" fill="none" stroke-width="34"/>
+    <path d="M186 142 L148 176 L186 210 Z" stroke-width="12"/>
+  </g>
+</svg>

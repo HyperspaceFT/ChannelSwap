@@ -1,11 +1,11 @@
 // ChannelSwap: 后台小工具，通过 Equalizer APO 交换左右声道。
 // 可在屏幕倒转 180°（帐篷/翻转模式）时自动交换。
 // 没有托盘图标：从开始菜单或双击 exe 再次启动即可打开设置窗口。
-// 编译: csc /target:winexe /codepage:65001 /optimize /out:ChannelSwap.exe ChannelSwap.cs
+// 编译: csc /target:winexe /codepage:65001 /optimize /win32icon:assets\ChannelSwap.ico
+//           /resource:assets\ChannelSwap.ico,ChannelSwap.ico /out:ChannelSwap.exe ChannelSwap.cs
 using System;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -67,7 +67,6 @@ class SwapContext : ApplicationContext
     readonly string configDirOverride;
     readonly Control invoker;
     readonly System.Windows.Forms.Timer timer;
-    readonly Icon iconSwapped, iconNormal, iconError;
     SettingsForm form;
     string mode;          // "auto" | "on" | "off"
     bool? applied;        // state last written to Equalizer APO
@@ -81,10 +80,6 @@ class SwapContext : ApplicationContext
     {
         this.configDirOverride = configDirOverride;
         mode = LoadMode();
-
-        iconSwapped = MakeIcon("RL", Color.FromArgb(0, 120, 215));
-        iconNormal = MakeIcon("LR", Color.FromArgb(110, 110, 110));
-        iconError = MakeIcon("!", Color.FromArgb(200, 50, 50));
 
         // 隐藏控件，用来把其他线程的请求切回 UI 线程
         invoker = new Control();
@@ -125,9 +120,18 @@ class SwapContext : ApplicationContext
     public bool Flipped { get { return flipped; } }
     public string LastError { get { return lastError; } }
 
-    public Icon CurrentIcon
+    static Icon appIcon;
+
+    // 编译时以资源形式嵌入的多尺寸图标，窗口标题栏和任务栏会各自挑合适的尺寸
+    public static Icon AppIcon
     {
-        get { return lastError != null ? iconError : applied == true ? iconSwapped : iconNormal; }
+        get
+        {
+            if (appIcon == null)
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("ChannelSwap.ico"))
+                    appIcon = s != null ? new Icon(s) : SystemIcons.Application;
+            return appIcon;
+        }
     }
 
     public string StatusText
@@ -358,21 +362,6 @@ class SwapContext : ApplicationContext
         invoker.Dispose();
         ExitThread();
     }
-
-    static Icon MakeIcon(string text, Color bg)
-    {
-        using (var bmp = new Bitmap(32, 32))
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            using (var b = new SolidBrush(bg)) g.FillEllipse(b, 0, 0, 31, 31);
-            using (var f = new Font("Segoe UI", text.Length > 1 ? 12f : 16f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                g.DrawString(text, f, Brushes.White, new RectangleF(0, 0, 32, 32), sf);
-            return Icon.FromHandle(bmp.GetHicon());
-        }
-    }
 }
 
 class SettingsForm : Form
@@ -390,6 +379,7 @@ class SettingsForm : Form
         using (var g = CreateGraphics()) scale = g.DpiX / 96f;
 
         Text = "ChannelSwap";
+        Icon = SwapContext.AppIcon;
         Font = new Font("Microsoft YaHei UI", 9f);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -484,7 +474,6 @@ class SettingsForm : Form
         rbOff.Checked = ctx.Mode == "off";
         cbStartup.Checked = ctx.StartupEnabled;
         cbStartMenu.Checked = ctx.StartMenuEnabled;
-        Icon = ctx.CurrentIcon;
         updating = false;
     }
 }
