@@ -1,6 +1,6 @@
 // ChannelSwap: 后台小工具，通过 Equalizer APO 交换左右声道。
 // 可在屏幕倒转 180°（帐篷/翻转模式）时自动交换。
-// 没有托盘图标：从开始菜单或双击 exe 再次启动即可打开设置窗口。
+// 默认没有托盘图标（可在设置里开启）：从开始菜单或双击 exe 再次启动即可打开设置窗口。
 // 界面中英双语：默认跟随系统语言，也可以在设置窗口里切换。
 // 编译: csc /target:winexe /codepage:65001 /optimize /win32icon:assets\ChannelSwap.ico
 //           /resource:assets\ChannelSwap.ico,ChannelSwap.ico /out:ChannelSwap.exe ChannelSwap.cs
@@ -138,6 +138,8 @@ class SwapContext : ApplicationContext
     readonly Control invoker;
     readonly System.Windows.Forms.Timer timer;
     SettingsForm form;
+    NotifyIcon tray;      // 只在设置里开启了托盘图标时存在
+    ToolStripMenuItem trayStatus, trayAuto, trayOn, trayOff;
     string mode;          // "auto" | "on" | "off"
     bool? applied;        // state last written to Equalizer APO
     bool flipped;
@@ -182,6 +184,7 @@ class SwapContext : ApplicationContext
         timer.Start();
 
         Refresh();
+        SyncTray();
         if (showNow) ShowSettings();
     }
 
@@ -252,6 +255,7 @@ class SwapContext : ApplicationContext
         Lang.Setting = language;
         using (var k = Registry.CurrentUser.CreateSubKey(AppRegKey)) k.SetValue("Language", language);
         try { SyncStartMenuShortcut(); } catch { }
+        SyncTray();
         // 窗口上的文字是创建时写进去的，换语言后重新打开一次
         if (form != null)
         {
@@ -290,6 +294,7 @@ class SwapContext : ApplicationContext
         if (sig != lastSignature)
         {
             lastSignature = sig;
+            UpdateTray();
             var h = StateChanged;
             if (h != null) h(this, EventArgs.Empty);
         }
@@ -481,12 +486,110 @@ class SwapContext : ApplicationContext
         Marshal.FinalReleaseComObject(shell);
     }
 
-    public void ExitApp()
+    // ---------- 托盘图标 ----------
+
+    public bool TrayEnabled
+    {
+        get
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(AppRegKey))
+            {
+                var v = k == null ? null : k.GetValue("Tray");
+                return v is int && (int)v != 0;  // 默认关闭
+            }
+        }
+    }
+
+    public void SetTray(bool on)
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(AppRegKey)) k.SetValue("Tray", on ? 1 : 0, RegistryValueKind.DWord);
+        SyncTray();
+    }
+
+    // 按设置创建或移除托盘图标；菜单文字在创建时写入，换语言后也要重新调用
+    void SyncTray()
+    {
+        if (!TrayEnabled)
+        {
+            if (tray != null)
+            {
+                tray.Visible = false;
+                tray.ContextMenuStrip.Dispose();
+                tray.Dispose();
+                tray = null;
+            }
+            return;
+        }
+        if (tray == null)
+        {
+            tray = new NotifyIcon { Icon = new Icon(AppIcon, SystemInformation.SmallIconSize) };
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowSettings(); };
+        }
+        var old = tray.ContextMenuStrip;
+        var menu = new ContextMenuStrip();
+        trayStatus = new ToolStripMenuItem { Enabled = false };
+        trayAuto = TrayModeItem(Lang.T("自动（屏幕倒转时交换）", "Auto (swap while rotated)"), "auto");
+        trayOn = TrayModeItem(Lang.T("始终交换", "Always swap"), "on");
+        trayOff = TrayModeItem(Lang.T("不交换", "Don't swap"), "off");
+        var open = new ToolStripMenuItem(Lang.T("打开设置", "Open settings"), null, (s, e) => ShowSettings());
+        open.Font = new Font(open.Font, FontStyle.Bold);
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            trayStatus, new ToolStripSeparator(),
+            trayAuto, trayOn, trayOff, new ToolStripSeparator(),
+            open,
+            new ToolStripMenuItem(Lang.T("退出（恢复正常声道）", "Exit (restore normal channels)"), null, (s, e) => ConfirmExit(null, true)),
+            new ToolStripMenuItem(Lang.T("退出（保留当前声道）", "Exit (keep current channels)"), null, (s, e) => ConfirmExit(null, false)),
+        });
+        tray.ContextMenuStrip = menu;
+        if (old != null) old.Dispose();
+        UpdateTray();
+        tray.Visible = true;
+    }
+
+    ToolStripMenuItem TrayModeItem(string text, string itemMode)
+    {
+        return new ToolStripMenuItem(text, null, (s, e) => SetMode(itemMode));
+    }
+
+    void UpdateTray()
+    {
+        if (tray == null) return;
+        // NotifyIcon.Text 最多 63 个字符
+        string tip = "ChannelSwap - " + StatusText;
+        tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+        trayStatus.Text = StatusText;
+        trayAuto.Checked = mode == "auto";
+        trayOn.Checked = mode == "on";
+        trayOff.Checked = mode == "off";
+    }
+
+    // ---------- 退出 ----------
+
+    // restore 为 true 时先把声道恢复正常再退出；为 false 时保留 Equalizer APO 里当前的交换状态
+    public void ConfirmExit(IWin32Window owner, bool restore)
+    {
+        string current = applied == true ? Lang.T("已交换", "swapped") : Lang.T("正常", "normal");
+        string text = restore
+            ? Lang.T("退出后左右声道会恢复正常，也不会再随屏幕方向自动切换。\n确定退出 ChannelSwap 吗？",
+                     "After exiting, left and right return to normal and no longer switch with the screen orientation.\nExit ChannelSwap?")
+            : Lang.T("退出后左右声道保持当前状态（" + current + "），但不会再随屏幕方向自动切换；下次启动 ChannelSwap 时会重新按设置切换。\n确定退出 ChannelSwap 吗？",
+                     "After exiting, left and right stay as they are now (" + current + ") but no longer switch with the screen orientation. ChannelSwap applies your settings again the next time it starts.\nExit ChannelSwap?");
+        if (MessageBox.Show(owner, text, "ChannelSwap", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
+            ExitApp(restore);
+    }
+
+    public void ExitApp(bool restore)
     {
         timer.Stop();
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
-        try { Apply(false); } catch { }
+        if (restore) try { Apply(false); } catch { }
         if (form != null) form.Close();
+        if (tray != null)
+        {
+            tray.Visible = false;
+            tray.Dispose();
+        }
         invoker.Dispose();
         ExitThread();
     }
@@ -499,7 +602,7 @@ class SettingsForm : Form
     readonly SwapContext ctx;
     readonly Label lblStatus, lblDetail, lblApo;
     readonly RadioButton rbAuto, rbOn, rbOff;
-    readonly CheckBox cbStartup, cbStartMenu;
+    readonly CheckBox cbStartup, cbStartMenu, cbTray;
     readonly float scale;
     bool updating;
 
@@ -541,8 +644,11 @@ class SettingsForm : Form
         cbStartup.CheckedChanged += (s, e) => { if (!updating) ctx.SetStartup(cbStartup.Checked); };
         cbStartMenu = new CheckBox { Text = Lang.T("在开始菜单中显示", "Show in Start menu"), AutoSize = true, Margin = Indented() };
         cbStartMenu.CheckedChanged += (s, e) => { if (!updating) ctx.SetStartMenu(cbStartMenu.Checked); };
+        cbTray = new CheckBox { Text = Lang.T("在通知区域（托盘）显示图标", "Show icon in the notification area (tray)"), AutoSize = true, Margin = Indented() };
+        cbTray.CheckedChanged += (s, e) => { if (!updating) ctx.SetTray(cbTray.Checked); };
         root.Controls.Add(cbStartup);
         root.Controls.Add(cbStartMenu);
+        root.Controls.Add(cbTray);
 
         // 标签写成双语，选错语言的人也能找到这里改回来
         var langRow = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(S(16), S(4), S(3), S(2)) };
@@ -574,14 +680,13 @@ class SettingsForm : Form
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(0, S(16), 0, 0) };
         var btnApo = MakeButton(Lang.T("打开 APO 配置文件夹", "Open APO config folder"), (s, e) => ctx.OpenConfigDir());
-        var btnExit = MakeButton(Lang.T("退出（恢复正常声道）", "Exit (restore normal channels)"), (s, e) =>
-        {
-            if (MessageBox.Show(this,
-                    Lang.T("退出后左右声道会恢复正常，也不会再随屏幕方向自动切换。\n确定退出 ChannelSwap 吗？",
-                           "After exiting, left and right return to normal and no longer switch with the screen orientation.\nExit ChannelSwap?"),
-                    "ChannelSwap", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
-                ctx.ExitApp();
-        });
+        // 两种退出方式放进按钮下方的菜单里，按钮行不至于太宽
+        var exitMenu = new ContextMenuStrip();
+        exitMenu.Items.Add(Lang.T("退出（恢复正常声道）", "Exit (restore normal channels)"), null, (s, e) => ctx.ConfirmExit(this, true));
+        exitMenu.Items.Add(Lang.T("退出（保留当前声道）", "Exit (keep current channels)"), null, (s, e) => ctx.ConfirmExit(this, false));
+        FormClosed += (s, e) => exitMenu.Dispose();
+        Button btnExit = null;
+        btnExit = MakeButton(Lang.T("退出…", "Exit…"), (s, e) => exitMenu.Show(btnExit, new Point(0, btnExit.Height)));
         var btnClose = MakeButton(Lang.T("关闭窗口", "Close window"), (s, e) => Close());
         buttons.Controls.Add(btnApo);
         buttons.Controls.Add(btnExit);
@@ -591,8 +696,8 @@ class SettingsForm : Form
 
         root.Controls.Add(new Label
         {
-            Text = Lang.T("关闭窗口后 ChannelSwap 会继续在后台运行。想再打开这个窗口，从开始菜单或双击 ChannelSwap.exe 即可。",
-                          "ChannelSwap keeps running in the background after you close this window. To reopen it, use the Start menu or run ChannelSwap.exe again."),
+            Text = Lang.T("关闭窗口后 ChannelSwap 会继续在后台运行。想再打开这个窗口，从开始菜单、双击 ChannelSwap.exe 或点击托盘图标（如已开启）即可。",
+                          "ChannelSwap keeps running in the background after you close this window. To reopen it, use the Start menu, run ChannelSwap.exe again, or click the tray icon (if enabled)."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             MaximumSize = new Size(textWidth, 0),
@@ -642,6 +747,7 @@ class SettingsForm : Form
         rbOff.Checked = ctx.Mode == "off";
         cbStartup.Checked = ctx.StartupEnabled;
         cbStartMenu.Checked = ctx.StartMenuEnabled;
+        cbTray.Checked = ctx.TrayEnabled;
         bool apo = ctx.ApoInstalled;
         lblApo.Text = apo ? Lang.T("已安装", "Installed")
                           : Lang.T("未安装：ChannelSwap 需要它才能切换声道，请先下载安装。",
