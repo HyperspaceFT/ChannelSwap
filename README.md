@@ -39,11 +39,12 @@ To change which devices Equalizer APO is installed on later, open Start menu →
 
 ## Step 2: Use ChannelSwap
 
-1. Run `ChannelSwap.exe`. The settings window opens (its labels are currently in Simplified Chinese):
+1. Run `ChannelSwap.exe`. The settings window opens:
    - **Auto** (recommended): swap while the screen is rotated 180°, restore otherwise
    - **Always swap** / **Don't swap**: manual control
    - **Start at login**: runs in the background at login without showing a window
    - **Show in Start menu**: lets you reopen the settings from the Start menu
+   - **语言 / Language**: the window follows your system language (Chinese or English); pick one here to override it
 2. Closing the window keeps ChannelSwap running in the background (there is no tray icon). To change settings, open it from the Start menu or run `ChannelSwap.exe` again.
 3. **Exit** in the settings window restores normal channels and quits.
 

@@ -1,11 +1,13 @@
 // ChannelSwap: 后台小工具，通过 Equalizer APO 交换左右声道。
 // 可在屏幕倒转 180°（帐篷/翻转模式）时自动交换。
 // 没有托盘图标：从开始菜单或双击 exe 再次启动即可打开设置窗口。
+// 界面中英双语：默认跟随系统语言，也可以在设置窗口里切换。
 // 编译: csc /target:winexe /codepage:65001 /optimize /win32icon:assets\ChannelSwap.ico
 //           /resource:assets\ChannelSwap.ico,ChannelSwap.ico /out:ChannelSwap.exe ChannelSwap.cs
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -57,6 +59,50 @@ static class Program
     }
 }
 
+// 界面语言："auto" 跟随系统（中文系统显示中文，其他显示英文），"zh" / "en" 为手动指定
+static class Lang
+{
+    public static string Setting = "auto";
+
+    public static bool Zh
+    {
+        get { return Setting == "zh" || (Setting == "auto" && CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh"); }
+    }
+
+    public static string T(string zh, string en) { return Zh ? zh : en; }
+}
+
+// 切换失败的原因；文字在显示时按当前语言生成，切换语言后也能跟着变
+class SwapError : Exception
+{
+    public readonly bool NotInstalled;
+    public readonly string Dir;
+
+    public SwapError(bool notInstalled, string dir) : base(notInstalled ? "Equalizer APO not found" : "No write permission")
+    {
+        NotInstalled = notInstalled;
+        Dir = dir;
+    }
+
+    public string Text
+    {
+        get
+        {
+            return NotInstalled
+                ? Lang.T("没有找到 Equalizer APO（" + Dir + "）。请先安装 Equalizer APO，并在 Device Selector 里勾选笔记本扬声器。",
+                         "Equalizer APO was not found (" + Dir + "). Please install Equalizer APO and tick the laptop speakers in its Device Selector.")
+                : Lang.T("没有写入权限：" + Dir + "。请给当前用户该文件夹的修改权限，或以管理员身份运行一次。",
+                         "No write permission for " + Dir + ". Give your user account modify permission on that folder, or run ChannelSwap once as administrator.");
+        }
+    }
+
+    public static string TextOf(Exception ex)
+    {
+        var se = ex as SwapError;
+        return se != null ? se.Text : ex.Message;
+    }
+}
+
 class SwapContext : ApplicationContext
 {
     const string AppRegKey = @"Software\ChannelSwap";
@@ -65,14 +111,28 @@ class SwapContext : ApplicationContext
     const string IncludeLine = "Include: " + SwapFileName;
     const string ApoDownloadUrl = "https://sourceforge.net/projects/equalizerapo/";
 
-    const string ApoGuideText =
-        "安装 Equalizer APO：\n\n" +
-        "1. 点「下载 Equalizer APO」，在打开的 SourceForge 页面点绿色的 Download 按钮，下载 64 位安装包（EqualizerAPO-x64-….exe）。请只从 SourceForge 下载，不要用第三方下载站。\n\n" +
-        "2. 运行安装包，一路默认下一步。\n\n" +
-        "3. 安装结束时会弹出 Device Selector：在「播放设备」里只勾选笔记本自带的扬声器（一般是「扬声器 | Realtek(R) Audio」，状态里写着“默认设备”）。不要勾选耳机、蓝牙耳机和各种虚拟声卡；底部的「故障排除选项」保持不勾选。点确定。\n\n" +
-        "4. 按提示重启电脑，然后再打开 ChannelSwap。\n\n" +
-        "5.（推荐）如果觉得音量变小：开始菜单 → Equalizer APO → Editor 打开 config.txt，删掉 “Preamp: -6 dB” 和 “Include: example.txt” 两行后保存。\n\n" +
-        "以后想更换设备：开始菜单 → Equalizer APO → Configurator。";
+    static string ApoGuideText
+    {
+        get
+        {
+            return Lang.T(
+                "安装 Equalizer APO：\n\n" +
+                "1. 点「下载 Equalizer APO」，在打开的 SourceForge 页面点绿色的 Download 按钮，下载 64 位安装包（EqualizerAPO-x64-….exe）。请只从 SourceForge 下载，不要用第三方下载站。\n\n" +
+                "2. 运行安装包，一路默认下一步。\n\n" +
+                "3. 安装结束时会弹出 Device Selector：在「播放设备」里只勾选笔记本自带的扬声器（一般是「扬声器 | Realtek(R) Audio」，状态里写着“默认设备”）。不要勾选耳机、蓝牙耳机和各种虚拟声卡；底部的「故障排除选项」保持不勾选。点确定。\n\n" +
+                "4. 按提示重启电脑，然后再打开 ChannelSwap。\n\n" +
+                "5.（推荐）如果觉得音量变小：开始菜单 → Equalizer APO → Editor 打开 config.txt，删掉 “Preamp: -6 dB” 和 “Include: example.txt” 两行后保存。\n\n" +
+                "以后想更换设备：开始菜单 → Equalizer APO → Configurator。",
+
+                "Installing Equalizer APO:\n\n" +
+                "1. Click “Download Equalizer APO”. On the SourceForge page, click the green Download button to get the 64-bit installer (EqualizerAPO-x64-….exe). Download it only from SourceForge, not from third-party download sites.\n\n" +
+                "2. Run the installer and keep the defaults.\n\n" +
+                "3. At the end, the Device Selector opens. Under playback devices, tick only the laptop's built-in speakers (usually “Speakers | Realtek(R) Audio”, marked as the default device). Don't tick headphones, Bluetooth headsets or virtual audio devices, and leave “Troubleshooting options” at the bottom unticked. Click OK.\n\n" +
+                "4. Restart when prompted, then open ChannelSwap again.\n\n" +
+                "5. (Recommended) If everything sounds quieter: open config.txt from Start menu → Equalizer APO → Editor, delete the lines “Preamp: -6 dB” and “Include: example.txt”, and save.\n\n" +
+                "To change devices later: Start menu → Equalizer APO → Configurator.");
+        }
+    }
 
     readonly string configDirOverride;
     readonly Control invoker;
@@ -81,7 +141,7 @@ class SwapContext : ApplicationContext
     string mode;          // "auto" | "on" | "off"
     bool? applied;        // state last written to Equalizer APO
     bool flipped;
-    string lastError;
+    Exception lastError;
     string lastSignature;
 
     public event EventHandler StateChanged;
@@ -89,7 +149,8 @@ class SwapContext : ApplicationContext
     public SwapContext(string configDirOverride, EventWaitHandle showEvent, bool showNow)
     {
         this.configDirOverride = configDirOverride;
-        mode = LoadMode();
+        mode = LoadSetting("Mode", "auto", "on", "off");
+        Lang.Setting = LoadSetting("Language", "auto", "zh", "en");
 
         // 隐藏控件，用来把其他线程的请求切回 UI 线程
         invoker = new Control();
@@ -128,7 +189,7 @@ class SwapContext : ApplicationContext
 
     public string Mode { get { return mode; } }
     public bool Flipped { get { return flipped; } }
-    public string LastError { get { return lastError; } }
+    public bool HasError { get { return lastError != null; } }
 
     static Icon appIcon;
 
@@ -146,16 +207,24 @@ class SwapContext : ApplicationContext
 
     public string StatusText
     {
-        get { return lastError != null ? "出错了" : applied == true ? "左右声道：已交换" : "左右声道：正常"; }
+        get
+        {
+            return lastError != null ? Lang.T("出错了", "Something went wrong")
+                : applied == true ? Lang.T("左右声道：已交换", "Left/right: swapped")
+                : Lang.T("左右声道：正常", "Left/right: normal");
+        }
     }
 
     public string DetailText
     {
         get
         {
-            string screen = flipped ? "屏幕当前已倒转 180°" : "屏幕当前为正常方向";
-            string m = mode == "auto" ? "自动模式" : mode == "on" ? "手动：始终交换" : "手动：不交换";
-            return m + " · " + screen + (lastError != null ? "\n" + lastError : "");
+            string screen = flipped ? Lang.T("屏幕当前已倒转 180°", "screen is rotated 180°")
+                                    : Lang.T("屏幕当前为正常方向", "screen is upright");
+            string m = mode == "auto" ? Lang.T("自动模式", "Auto mode")
+                     : mode == "on" ? Lang.T("手动：始终交换", "Manual: always swap")
+                     : Lang.T("手动：不交换", "Manual: don't swap");
+            return m + " · " + screen + (lastError != null ? "\n" + SwapError.TextOf(lastError) : "");
         }
     }
 
@@ -168,12 +237,26 @@ class SwapContext : ApplicationContext
         Refresh();
     }
 
-    static string LoadMode()
+    // 读取注册表里的字符串设置，不在允许值里时用第一个（默认值）
+    static string LoadSetting(string name, params string[] allowed)
     {
         using (var k = Registry.CurrentUser.OpenSubKey(AppRegKey))
         {
-            var v = k == null ? null : k.GetValue("Mode") as string;
-            return v == "on" || v == "off" ? v : "auto";
+            var v = k == null ? null : k.GetValue(name) as string;
+            return Array.IndexOf(allowed, v) >= 0 ? v : allowed[0];
+        }
+    }
+
+    public void SetLanguage(string language)
+    {
+        Lang.Setting = language;
+        using (var k = Registry.CurrentUser.CreateSubKey(AppRegKey)) k.SetValue("Language", language);
+        try { SyncStartMenuShortcut(); } catch { }
+        // 窗口上的文字是创建时写进去的，换语言后重新打开一次
+        if (form != null)
+        {
+            form.Close();
+            ShowSettings();
         }
     }
 
@@ -192,18 +275,18 @@ class SwapContext : ApplicationContext
             catch (Exception ex)
             {
                 applied = null;
-                if (lastError != ex.Message)
+                if (lastError == null || SwapError.TextOf(lastError) != SwapError.TextOf(ex))
                 {
-                    lastError = ex.Message;
+                    lastError = ex;
                     // 没开设置窗口时没有别的地方能提示，弹一次对话框（同样的错误不重复弹）
                     // 启动时会先 Refresh 再开窗口，所以到执行时再判断窗口是否已打开
                     if (form == null)
-                        invoker.BeginInvoke(new Action(() => { if (form == null) ShowErrorDialog(ex.Message); }));
+                        invoker.BeginInvoke(new Action(() => { if (form == null) ShowErrorDialog(SwapError.TextOf(ex)); }));
                 }
             }
         }
 
-        string sig = mode + "|" + applied + "|" + flipped + "|" + lastError;
+        string sig = mode + "|" + applied + "|" + flipped + "|" + (lastError == null ? "" : SwapError.TextOf(lastError));
         if (sig != lastSignature)
         {
             lastSignature = sig;
@@ -217,7 +300,8 @@ class SwapContext : ApplicationContext
         if (form == null || form.IsDisposed)
         {
             form = new SettingsForm(this);
-            form.FormClosed += (s, e) => form = null;
+            var opened = form;
+            form.FormClosed += (s, e) => { if (form == opened) form = null; };
             form.Show();
         }
         if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal;
@@ -251,10 +335,11 @@ class SwapContext : ApplicationContext
     {
         string dir = ConfigDir();
         if (!Directory.Exists(dir))
-            throw new InvalidOperationException("没有找到 Equalizer APO（" + dir + "）。请先安装 Equalizer APO，并在 Device Selector 里勾选笔记本扬声器。");
+            throw new SwapError(true, dir);
 
         string swapPath = Path.Combine(dir, SwapFileName);
-        string content = "# 由 ChannelSwap 自动生成，请勿手动编辑\r\n" + (swap ? "Copy: L=R R=L\r\n" : "# 当前未交换声道\r\n");
+        string content = "# Generated by ChannelSwap, do not edit / 由 ChannelSwap 自动生成，请勿手动编辑\r\n" +
+                         (swap ? "Copy: L=R R=L\r\n" : "# Not swapped / 当前未交换声道\r\n");
         try
         {
             File.WriteAllText(swapPath, content, new UTF8Encoding(false));
@@ -262,7 +347,7 @@ class SwapContext : ApplicationContext
         }
         catch (UnauthorizedAccessException)
         {
-            throw new InvalidOperationException("没有写入权限：" + dir + "。请给当前用户该文件夹的修改权限，或以管理员身份运行一次。");
+            throw new SwapError(false, dir);
         }
     }
 
@@ -291,12 +376,13 @@ class SwapContext : ApplicationContext
 
     void ShowErrorDialog(string message)
     {
+        string title = Lang.T("ChannelSwap 无法切换声道", "ChannelSwap can't switch channels");
         if (ApoInstalled)
         {
-            MessageBox.Show(message, "ChannelSwap 无法切换声道", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
-        if (MessageBox.Show(message + "\n\n现在打开 Equalizer APO 的下载页面吗？", "ChannelSwap 无法切换声道",
+        if (MessageBox.Show(message + Lang.T("\n\n现在打开 Equalizer APO 的下载页面吗？", "\n\nOpen the Equalizer APO download page now?"), title,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Error) == DialogResult.Yes)
             OpenApoDownload();
     }
@@ -304,12 +390,17 @@ class SwapContext : ApplicationContext
     public void OpenApoDownload()
     {
         try { Process.Start(ApoDownloadUrl); }
-        catch (Exception ex) { MessageBox.Show("无法打开浏览器：" + ex.Message + "\n\n请手动访问：" + ApoDownloadUrl, "ChannelSwap"); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Lang.T("无法打开浏览器：", "Couldn't open the browser: ") + ex.Message +
+                            Lang.T("\n\n请手动访问：", "\n\nPlease visit: ") + ApoDownloadUrl, "ChannelSwap");
+        }
     }
 
     public void ShowApoGuide(IWin32Window owner)
     {
-        if (MessageBox.Show(owner, ApoGuideText + "\n\n现在打开下载页面吗？", "Equalizer APO 安装教程",
+        if (MessageBox.Show(owner, ApoGuideText + Lang.T("\n\n现在打开下载页面吗？", "\n\nOpen the download page now?"),
+                Lang.T("Equalizer APO 安装教程", "Equalizer APO install guide"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
             OpenApoDownload();
     }
@@ -318,7 +409,7 @@ class SwapContext : ApplicationContext
     {
         string dir = ConfigDir();
         if (Directory.Exists(dir)) Process.Start("explorer.exe", "\"" + dir + "\"");
-        else MessageBox.Show("没有找到 Equalizer APO 配置文件夹：\n" + dir, "ChannelSwap");
+        else MessageBox.Show(Lang.T("没有找到 Equalizer APO 配置文件夹：\n", "Equalizer APO config folder not found:\n") + dir, "ChannelSwap");
     }
 
     // ---------- 开机启动 ----------
@@ -367,7 +458,7 @@ class SwapContext : ApplicationContext
     {
         using (var k = Registry.CurrentUser.CreateSubKey(AppRegKey)) k.SetValue("StartMenu", on ? 1 : 0, RegistryValueKind.DWord);
         try { SyncStartMenuShortcut(); }
-        catch (Exception ex) { MessageBox.Show("无法更新开始菜单快捷方式：" + ex.Message, "ChannelSwap"); }
+        catch (Exception ex) { MessageBox.Show(Lang.T("无法更新开始菜单快捷方式：", "Couldn't update the Start menu shortcut: ") + ex.Message, "ChannelSwap"); }
     }
 
     void SyncStartMenuShortcut()
@@ -384,7 +475,7 @@ class SwapContext : ApplicationContext
         Type t = sc.GetType();
         t.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { Application.ExecutablePath });
         t.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { Path.GetDirectoryName(Application.ExecutablePath) });
-        t.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "ChannelSwap 设置" });
+        t.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { Lang.T("ChannelSwap 设置", "ChannelSwap settings") });
         t.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
         Marshal.FinalReleaseComObject(sc);
         Marshal.FinalReleaseComObject(shell);
@@ -403,6 +494,8 @@ class SwapContext : ApplicationContext
 
 class SettingsForm : Form
 {
+    static readonly string[] LanguageCodes = { "auto", "zh", "en" };
+
     readonly SwapContext ctx;
     readonly Label lblStatus, lblDetail, lblApo;
     readonly RadioButton rbAuto, rbOn, rbOff;
@@ -417,7 +510,7 @@ class SettingsForm : Form
 
         Text = "ChannelSwap";
         Icon = SwapContext.AppIcon;
-        Font = new Font("Microsoft YaHei UI", 9f);
+        Font = new Font(Lang.Zh ? "Microsoft YaHei UI" : "Segoe UI", 9f);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -431,47 +524,65 @@ class SettingsForm : Form
             AutoSize = true,
             Padding = new Padding(S(16), S(12), S(16), S(12)),
         };
-        int textWidth = S(400);
+        int textWidth = S(420);
 
         lblStatus = new Label { AutoSize = true, Font = new Font(Font.FontFamily, 13f, FontStyle.Bold) };
         lblDetail = new Label { AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(textWidth, 0), Margin = new Padding(S(3), 0, S(3), S(12)) };
         root.Controls.Add(lblStatus);
         root.Controls.Add(lblDetail);
 
-        root.Controls.Add(new Label { Text = "模式", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
-        rbAuto = AddRadio(root, "自动：屏幕倒转 180° 时交换（推荐）", "auto");
-        rbOn = AddRadio(root, "始终交换左右声道", "on");
-        rbOff = AddRadio(root, "不交换", "off");
+        root.Controls.Add(Header(Lang.T("模式", "Mode"), 0));
+        rbAuto = AddRadio(root, Lang.T("自动：屏幕倒转 180° 时交换（推荐）", "Auto: swap while the screen is rotated 180° (recommended)"), "auto");
+        rbOn = AddRadio(root, Lang.T("始终交换左右声道", "Always swap left and right"), "on");
+        rbOff = AddRadio(root, Lang.T("不交换", "Don't swap"), "off");
 
-        root.Controls.Add(new Label { Text = "选项", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(S(3), S(12), S(3), S(3)) });
-        cbStartup = new CheckBox { Text = "开机自动启动（在后台运行，不显示窗口）", AutoSize = true, Margin = new Padding(S(16), S(2), S(3), S(2)) };
+        root.Controls.Add(Header(Lang.T("选项", "Options"), S(12)));
+        cbStartup = new CheckBox { Text = Lang.T("开机自动启动（在后台运行，不显示窗口）", "Start at login (runs in the background, no window)"), AutoSize = true, Margin = Indented() };
         cbStartup.CheckedChanged += (s, e) => { if (!updating) ctx.SetStartup(cbStartup.Checked); };
-        cbStartMenu = new CheckBox { Text = "在开始菜单中显示", AutoSize = true, Margin = new Padding(S(16), S(2), S(3), S(2)) };
+        cbStartMenu = new CheckBox { Text = Lang.T("在开始菜单中显示", "Show in Start menu"), AutoSize = true, Margin = Indented() };
         cbStartMenu.CheckedChanged += (s, e) => { if (!updating) ctx.SetStartMenu(cbStartMenu.Checked); };
         root.Controls.Add(cbStartup);
         root.Controls.Add(cbStartMenu);
 
-        root.Controls.Add(new Label { Text = "Equalizer APO（必需）", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(S(3), S(12), S(3), S(3)) });
-        lblApo = new Label { AutoSize = true, MaximumSize = new Size(textWidth, 0), Margin = new Padding(S(16), S(2), S(3), S(2)) };
+        // 标签写成双语，选错语言的人也能找到这里改回来
+        var langRow = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(S(16), S(4), S(3), S(2)) };
+        var lblLang = new Label { Text = "语言 / Language:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, S(4), S(6), 0) };
+        var cbLang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = S(170) };
+        cbLang.Items.AddRange(new object[] { "跟随系统 / System", "中文", "English" });
+        cbLang.SelectedIndex = Math.Max(0, Array.IndexOf(LanguageCodes, Lang.Setting));
+        cbLang.SelectedIndexChanged += (s, e) =>
+        {
+            string code = LanguageCodes[cbLang.SelectedIndex];
+            // 等下拉框的事件处理完再关窗口重开
+            if (code != Lang.Setting) BeginInvoke(new Action(() => ctx.SetLanguage(code)));
+        };
+        langRow.Controls.Add(lblLang);
+        langRow.Controls.Add(cbLang);
+        root.Controls.Add(langRow);
+
+        root.Controls.Add(Header(Lang.T("Equalizer APO（必需）", "Equalizer APO (required)"), S(12)));
+        lblApo = new Label { AutoSize = true, MaximumSize = new Size(textWidth, 0), Margin = Indented() };
         root.Controls.Add(lblApo);
         var links = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(S(13), 0, 0, 0) };
-        var lnkDownload = new LinkLabel { Text = "下载 Equalizer APO", AutoSize = true };
+        var lnkDownload = new LinkLabel { Text = Lang.T("下载 Equalizer APO", "Download Equalizer APO"), AutoSize = true };
         lnkDownload.LinkClicked += (s, e) => ctx.OpenApoDownload();
-        var lnkGuide = new LinkLabel { Text = "安装教程", AutoSize = true };
+        var lnkGuide = new LinkLabel { Text = Lang.T("安装教程", "Install guide"), AutoSize = true };
         lnkGuide.LinkClicked += (s, e) => ctx.ShowApoGuide(this);
         links.Controls.Add(lnkDownload);
         links.Controls.Add(lnkGuide);
         root.Controls.Add(links);
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(0, S(16), 0, 0) };
-        var btnApo = MakeButton("打开 APO 配置文件夹", (s, e) => ctx.OpenConfigDir());
-        var btnExit = MakeButton("退出（恢复正常声道）", (s, e) =>
+        var btnApo = MakeButton(Lang.T("打开 APO 配置文件夹", "Open APO config folder"), (s, e) => ctx.OpenConfigDir());
+        var btnExit = MakeButton(Lang.T("退出（恢复正常声道）", "Exit (restore normal channels)"), (s, e) =>
         {
-            if (MessageBox.Show(this, "退出后左右声道会恢复正常，也不会再随屏幕方向自动切换。\n确定退出 ChannelSwap 吗？", "ChannelSwap",
-                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
+            if (MessageBox.Show(this,
+                    Lang.T("退出后左右声道会恢复正常，也不会再随屏幕方向自动切换。\n确定退出 ChannelSwap 吗？",
+                           "After exiting, left and right return to normal and no longer switch with the screen orientation.\nExit ChannelSwap?"),
+                    "ChannelSwap", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) == DialogResult.OK)
                 ctx.ExitApp();
         });
-        var btnClose = MakeButton("关闭窗口", (s, e) => Close());
+        var btnClose = MakeButton(Lang.T("关闭窗口", "Close window"), (s, e) => Close());
         buttons.Controls.Add(btnApo);
         buttons.Controls.Add(btnExit);
         buttons.Controls.Add(btnClose);
@@ -480,7 +591,8 @@ class SettingsForm : Form
 
         root.Controls.Add(new Label
         {
-            Text = "关闭窗口后 ChannelSwap 会继续在后台运行。想再打开这个窗口，从开始菜单或双击 ChannelSwap.exe 即可。",
+            Text = Lang.T("关闭窗口后 ChannelSwap 会继续在后台运行。想再打开这个窗口，从开始菜单或双击 ChannelSwap.exe 即可。",
+                          "ChannelSwap keeps running in the background after you close this window. To reopen it, use the Start menu or run ChannelSwap.exe again."),
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             MaximumSize = new Size(textWidth, 0),
@@ -497,9 +609,16 @@ class SettingsForm : Form
 
     int S(int px) { return (int)Math.Round(px * scale); }
 
+    Padding Indented() { return new Padding(S(16), S(2), S(3), S(2)); }
+
+    Label Header(string text, int topMargin)
+    {
+        return new Label { Text = text, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(S(3), topMargin, S(3), S(3)) };
+    }
+
     RadioButton AddRadio(Control parent, string text, string mode)
     {
-        var rb = new RadioButton { Text = text, AutoSize = true, Margin = new Padding(S(16), S(2), S(3), S(2)) };
+        var rb = new RadioButton { Text = text, AutoSize = true, Margin = Indented() };
         rb.CheckedChanged += (s, e) => { if (!updating && rb.Checked) ctx.SetMode(mode); };
         parent.Controls.Add(rb);
         return rb;
@@ -516,7 +635,7 @@ class SettingsForm : Form
     {
         updating = true;
         lblStatus.Text = ctx.StatusText;
-        lblStatus.ForeColor = ctx.LastError != null ? Color.FromArgb(200, 50, 50) : SystemColors.ControlText;
+        lblStatus.ForeColor = ctx.HasError ? Color.FromArgb(200, 50, 50) : SystemColors.ControlText;
         lblDetail.Text = ctx.DetailText;
         rbAuto.Checked = ctx.Mode == "auto";
         rbOn.Checked = ctx.Mode == "on";
@@ -524,7 +643,9 @@ class SettingsForm : Form
         cbStartup.Checked = ctx.StartupEnabled;
         cbStartMenu.Checked = ctx.StartMenuEnabled;
         bool apo = ctx.ApoInstalled;
-        lblApo.Text = apo ? "已安装" : "未安装：ChannelSwap 需要它才能切换声道，请先下载安装。";
+        lblApo.Text = apo ? Lang.T("已安装", "Installed")
+                          : Lang.T("未安装：ChannelSwap 需要它才能切换声道，请先下载安装。",
+                                   "Not installed: ChannelSwap needs it to swap channels. Please download and install it first.");
         lblApo.ForeColor = apo ? Color.FromArgb(16, 124, 16) : Color.FromArgb(200, 50, 50);
         updating = false;
     }
