@@ -8,27 +8,44 @@ A dead-simple utility that lets owners of 360° convertible laptops hear correct
 
 When the laptop is flipped, the screen turns 180° and so do the built-in speakers, so left and right come out reversed. ChannelSwap watches the screen orientation in the background, swaps the left and right channels while the screen is upside down, and swaps them back when it isn't.
 
+## Download
+
+Get `ChannelSwap.exe` from the [Releases](https://github.com/HyperspaceFT/ChannelSwap/releases/latest) page and put it in a permanent folder. No installation needed.
+
 ## Requirements
 
 - Windows 10 / 11
-- **[Equalizer APO](https://sourceforge.net/projects/equalizerapo/) must be installed.** It performs the actual channel swap inside the Windows audio pipeline; ChannelSwap only rewrites its configuration based on the screen orientation.
+- **Equalizer APO must be installed** (free and open source). It performs the actual channel swap inside the Windows audio pipeline; ChannelSwap only rewrites its configuration based on the screen orientation.
+  - Download: <https://sourceforge.net/projects/equalizerapo/>
 
-## Usage
+## Step 1: Install Equalizer APO
 
-1. Install Equalizer APO. When its Device Selector opens, tick **only the laptop's built-in speakers** under playback devices (usually `Speakers | Realtek(R) Audio`).
-   Don't tick headphones: they sit on your head and don't flip with the laptop, but they would be swapped too.
-2. Restart when prompted.
-3. Run `ChannelSwap.exe`. The settings window opens (its labels are currently in Simplified Chinese):
+1. Open <https://sourceforge.net/projects/equalizerapo/> and click the green **Download** button to get the 64-bit installer (named like `EqualizerAPO-x64-1.x.x.exe`).
+   Download it only from SourceForge, not from third-party download sites.
+2. Run the installer and keep the defaults.
+3. At the end, the **Device Selector** opens:
+   - Under playback devices, tick **only the laptop's built-in speakers**, usually `Speakers | Realtek(R) Audio`, whose status says "default device".
+   - **Don't tick** headphones, Bluetooth headsets, or virtual audio devices (such as SteelSeries Sonar or NVIDIA Broadcast). Headphones sit on your head and don't flip with the laptop, but they would be swapped too.
+   - Leave all capture devices (microphones) unticked.
+   - Leave "Troubleshooting options" at the bottom unticked.
+   - Click OK.
+4. **Restart** when prompted.
+5. (Recommended) **Restore the volume.** The default `config.txt` that Equalizer APO installs contains `Preamp: -6 dB` (paired with the sample bass boost `Include: example.txt` to avoid clipping), which roughly halves the volume of everything, and laptop speakers don't benefit from that bass boost.
+   Open `config.txt` from Start menu → Equalizer APO → Editor, delete those two lines and save (if you have already run ChannelSwap, keep the `Include: channelswap.txt` line).
+
+To change which devices Equalizer APO is installed on later, open Start menu → Equalizer APO → Configurator.
+
+> ChannelSwap's settings window also has a "Download Equalizer APO" link and an install guide, and it tells you when Equalizer APO is missing.
+
+## Step 2: Use ChannelSwap
+
+1. Run `ChannelSwap.exe`. The settings window opens (its labels are currently in Simplified Chinese):
    - **Auto** (recommended): swap while the screen is rotated 180°, restore otherwise
    - **Always swap** / **Don't swap**: manual control
    - **Start at login**: runs in the background at login without showing a window
    - **Show in Start menu**: lets you reopen the settings from the Start menu
-4. Closing the window keeps ChannelSwap running in the background (there is no tray icon). To change settings, open it from the Start menu or run `ChannelSwap.exe` again.
-5. **Exit** in the settings window restores normal channels and quits.
-
-## Sound got quieter after installing Equalizer APO?
-
-The default `config.txt` that Equalizer APO installs contains `Preamp: -6 dB` (paired with the sample bass boost `Include: example.txt` to avoid clipping), which roughly halves the volume of everything. Laptop speakers don't benefit from that bass boost, so open `config.txt` in Equalizer APO's Editor, delete those two lines, and keep `Include: channelswap.txt`.
+2. Closing the window keeps ChannelSwap running in the background (there is no tray icon). To change settings, open it from the Start menu or run `ChannelSwap.exe` again.
+3. **Exit** in the settings window restores normal channels and quits.
 
 ## How it works
 

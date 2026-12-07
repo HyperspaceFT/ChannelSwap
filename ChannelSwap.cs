@@ -63,6 +63,16 @@ class SwapContext : ApplicationContext
     const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string SwapFileName = "channelswap.txt";
     const string IncludeLine = "Include: " + SwapFileName;
+    const string ApoDownloadUrl = "https://sourceforge.net/projects/equalizerapo/";
+
+    const string ApoGuideText =
+        "安装 Equalizer APO：\n\n" +
+        "1. 点「下载 Equalizer APO」，在打开的 SourceForge 页面点绿色的 Download 按钮，下载 64 位安装包（EqualizerAPO-x64-….exe）。请只从 SourceForge 下载，不要用第三方下载站。\n\n" +
+        "2. 运行安装包，一路默认下一步。\n\n" +
+        "3. 安装结束时会弹出 Device Selector：在「播放设备」里只勾选笔记本自带的扬声器（一般是「扬声器 | Realtek(R) Audio」，状态里写着“默认设备”）。不要勾选耳机、蓝牙耳机和各种虚拟声卡；底部的「故障排除选项」保持不勾选。点确定。\n\n" +
+        "4. 按提示重启电脑，然后再打开 ChannelSwap。\n\n" +
+        "5.（推荐）如果觉得音量变小：开始菜单 → Equalizer APO → Editor 打开 config.txt，删掉 “Preamp: -6 dB” 和 “Include: example.txt” 两行后保存。\n\n" +
+        "以后想更换设备：开始菜单 → Equalizer APO → Configurator。";
 
     readonly string configDirOverride;
     readonly Control invoker;
@@ -186,9 +196,9 @@ class SwapContext : ApplicationContext
                 {
                     lastError = ex.Message;
                     // 没开设置窗口时没有别的地方能提示，弹一次对话框（同样的错误不重复弹）
+                    // 启动时会先 Refresh 再开窗口，所以到执行时再判断窗口是否已打开
                     if (form == null)
-                        invoker.BeginInvoke(new Action(() =>
-                            MessageBox.Show(ex.Message, "ChannelSwap 无法切换声道", MessageBoxButtons.OK, MessageBoxIcon.Error)));
+                        invoker.BeginInvoke(new Action(() => { if (form == null) ShowErrorDialog(ex.Message); }));
                 }
             }
         }
@@ -275,6 +285,33 @@ class SwapContext : ApplicationContext
         if (text.Length > 0 && !text.EndsWith("\n")) text += "\r\n";
         // 放在最后，保证在其他 EQ 设置之后执行交换
         File.WriteAllText(configPath, text + IncludeLine + "\r\n", enc);
+    }
+
+    public bool ApoInstalled { get { return Directory.Exists(ConfigDir()); } }
+
+    void ShowErrorDialog(string message)
+    {
+        if (ApoInstalled)
+        {
+            MessageBox.Show(message, "ChannelSwap 无法切换声道", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        if (MessageBox.Show(message + "\n\n现在打开 Equalizer APO 的下载页面吗？", "ChannelSwap 无法切换声道",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Error) == DialogResult.Yes)
+            OpenApoDownload();
+    }
+
+    public void OpenApoDownload()
+    {
+        try { Process.Start(ApoDownloadUrl); }
+        catch (Exception ex) { MessageBox.Show("无法打开浏览器：" + ex.Message + "\n\n请手动访问：" + ApoDownloadUrl, "ChannelSwap"); }
+    }
+
+    public void ShowApoGuide(IWin32Window owner)
+    {
+        if (MessageBox.Show(owner, ApoGuideText + "\n\n现在打开下载页面吗？", "Equalizer APO 安装教程",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            OpenApoDownload();
     }
 
     public void OpenConfigDir()
@@ -367,7 +404,7 @@ class SwapContext : ApplicationContext
 class SettingsForm : Form
 {
     readonly SwapContext ctx;
-    readonly Label lblStatus, lblDetail;
+    readonly Label lblStatus, lblDetail, lblApo;
     readonly RadioButton rbAuto, rbOn, rbOff;
     readonly CheckBox cbStartup, cbStartMenu;
     readonly float scale;
@@ -413,6 +450,18 @@ class SettingsForm : Form
         cbStartMenu.CheckedChanged += (s, e) => { if (!updating) ctx.SetStartMenu(cbStartMenu.Checked); };
         root.Controls.Add(cbStartup);
         root.Controls.Add(cbStartMenu);
+
+        root.Controls.Add(new Label { Text = "Equalizer APO（必需）", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(S(3), S(12), S(3), S(3)) });
+        lblApo = new Label { AutoSize = true, MaximumSize = new Size(textWidth, 0), Margin = new Padding(S(16), S(2), S(3), S(2)) };
+        root.Controls.Add(lblApo);
+        var links = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(S(13), 0, 0, 0) };
+        var lnkDownload = new LinkLabel { Text = "下载 Equalizer APO", AutoSize = true };
+        lnkDownload.LinkClicked += (s, e) => ctx.OpenApoDownload();
+        var lnkGuide = new LinkLabel { Text = "安装教程", AutoSize = true };
+        lnkGuide.LinkClicked += (s, e) => ctx.ShowApoGuide(this);
+        links.Controls.Add(lnkDownload);
+        links.Controls.Add(lnkGuide);
+        root.Controls.Add(links);
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(0, S(16), 0, 0) };
         var btnApo = MakeButton("打开 APO 配置文件夹", (s, e) => ctx.OpenConfigDir());
@@ -474,6 +523,9 @@ class SettingsForm : Form
         rbOff.Checked = ctx.Mode == "off";
         cbStartup.Checked = ctx.StartupEnabled;
         cbStartMenu.Checked = ctx.StartMenuEnabled;
+        bool apo = ctx.ApoInstalled;
+        lblApo.Text = apo ? "已安装" : "未安装：ChannelSwap 需要它才能切换声道，请先下载安装。";
+        lblApo.ForeColor = apo ? Color.FromArgb(16, 124, 16) : Color.FromArgb(200, 50, 50);
         updating = false;
     }
 }

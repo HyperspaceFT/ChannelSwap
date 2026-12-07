@@ -8,27 +8,44 @@
 
 笔记本翻转后屏幕倒转 180°，机身扬声器的左右位置也随之对调，听起来左右声道就是反的。ChannelSwap 在后台检测屏幕方向，屏幕倒转时自动交换左右声道，转回来时再自动恢复。
 
+## 下载
+
+在 [Releases](https://github.com/HyperspaceFT/ChannelSwap/releases/latest) 页面下载 `ChannelSwap.exe`，放到一个固定的文件夹里即可，不需要安装。
+
 ## 要求
 
 - Windows 10 / 11
-- **必须安装 [Equalizer APO](https://sourceforge.net/projects/equalizerapo/)**：实际的声道交换由它在系统音频驱动层完成，ChannelSwap 只负责根据屏幕方向修改它的配置。
+- **必须安装 Equalizer APO**（免费、开源）：实际的声道交换由它在系统音频驱动层完成，ChannelSwap 只负责根据屏幕方向修改它的配置。
+  - 下载地址：<https://sourceforge.net/projects/equalizerapo/>
 
-## 使用方法
+## 第一步：安装 Equalizer APO
 
-1. 安装 Equalizer APO。安装过程中会弹出 Device Selector，在「播放设备」里**只勾选笔记本自带的扬声器**（一般是 `扬声器 | Realtek(R) Audio`）。
-   不要勾选耳机：耳机戴在头上，不会跟着笔记本翻转，勾选后会被一起交换。
-2. 按提示重启电脑。
-3. 双击运行 `ChannelSwap.exe`，会打开设置窗口：
+1. 打开 <https://sourceforge.net/projects/equalizerapo/>，点绿色的 **Download** 按钮，下载 64 位安装包（文件名类似 `EqualizerAPO-x64-1.x.x.exe`）。
+   请只从 SourceForge 下载，不要用第三方下载站。
+2. 运行安装包，一路默认「下一步」。
+3. 安装结束时会弹出 **Device Selector**（设备选择器）：
+   - 在「播放设备」里**只勾选笔记本自带的扬声器**，一般是 `扬声器 | Realtek(R) Audio`，状态一栏写着「默认设备」。
+   - **不要勾选**耳机、蓝牙耳机和各种虚拟声卡（如 SteelSeries Sonar、NVIDIA Broadcast）。耳机戴在头上，不会跟着笔记本翻转，勾选后会被一起交换。
+   - 「捕获设备」（麦克风）都不用勾。
+   - 底部的「故障排除选项」保持不勾选。
+   - 点「确定」。
+4. 按提示**重启电脑**。
+5. （推荐）**恢复音量**：Equalizer APO 默认的 `config.txt` 里有一行 `Preamp: -6 dB`（配合示例的低音增强 `Include: example.txt`，防止削波），会让所有声音小一半左右，而笔记本扬声器用不上这个低音增强。
+   从「开始菜单 → Equalizer APO → Editor」打开 `config.txt`，删掉这两行后保存（如果已经运行过 ChannelSwap，保留 `Include: channelswap.txt` 那一行）。
+
+以后想更换安装 Equalizer APO 的设备，从「开始菜单 → Equalizer APO → Configurator」打开设备选择器即可。
+
+> ChannelSwap 的设置窗口里也有「下载 Equalizer APO」链接和「安装教程」，没装 Equalizer APO 时会提示并引导你去下载。
+
+## 第二步：使用 ChannelSwap
+
+1. 双击运行 `ChannelSwap.exe`，会打开设置窗口：
    - **自动**（推荐）：屏幕倒转 180° 时交换，正常方向时恢复
    - **始终交换** / **不交换**：手动控制
    - **开机自动启动**：开机后在后台运行，不弹窗口
    - **在开始菜单中显示**：之后可以从开始菜单打开设置
-4. 关闭窗口后程序会继续在后台运行（没有托盘图标）。需要改设置时，从开始菜单或再次双击 `ChannelSwap.exe` 即可打开设置窗口。
-5. 在设置窗口点「退出」会恢复正常声道并结束程序。
-
-## 装完觉得音量变小了？
-
-Equalizer APO 安装后自带的 `config.txt` 里有一行 `Preamp: -6 dB`（配合示例的低音增强 `Include: example.txt`，防止削波），会让所有声音小一半左右。笔记本扬声器用不上这个低音增强，可以用 Equalizer APO 自带的 Editor 打开 `config.txt`，删掉这两行，保留 `Include: channelswap.txt` 即可。
+2. 关闭窗口后程序会继续在后台运行（没有托盘图标）。需要改设置时，从开始菜单或再次双击 `ChannelSwap.exe` 即可打开设置窗口。
+3. 在设置窗口点「退出」会恢复正常声道并结束程序。
 
 ## 原理
 
